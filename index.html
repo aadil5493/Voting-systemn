@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pass Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&display=swap" rel="stylesheet"/>
+  <link rel="icon" href="favicon.ico">
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f4f4f4;
+      text-align: center;
+      padding: 20px;
+    }
+    form {
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      display: inline-block;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      max-width: 400px;
+      width: 90%;
+    }
+    input[type="text"], input[type="file"] {
+      width: 80%;
+      margin: 10px 0;
+      padding: 12px;    
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      padding: 12px 25px;
+      border: none;
+      background: #ff5e00;
+      color: white;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .canvas-container {
+      margin-top: 30px;
+      display: none;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      max-width: 450px;
+      border: 2px solid #ddd;
+      border-radius: 10px;
+    }
+    a#downloadLink {
+      display: block;
+      margin-top: 20px;
+      color: #0077cc;
+      font-size: 18px;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <h2>Generate Your Pass</h2>
+  <form id="passForm">
+    <input type="text" id="name" placeholder="Enter Your Name" required />
+    <input type="file" id="photo" accept="image/*" required />
+    <button type="submit">Generate Pass</button>
+  </form>
+
+  <div class="canvas-container" id="canvasContainer">
+    <canvas id="passCanvas" width="1200" height="1200"></canvas>
+    <a id="downloadLink">Download Your Pass</a>
+  </div>
+
+  <script>
+    const form = document.getElementById('passForm');
+    const canvas = document.getElementById('passCanvas');
+    const ctx = canvas.getContext('2d');
+    const downloadLink = document.getElementById('downloadLink');
+    const canvasContainer = document.getElementById('canvasContainer');
+
+    const bgImage = new Image();
+    bgImage.src = 'Welcome.jpg'; // Your background image with white circle
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const photoFile = document.getElementById('photo').files[0];
+      if (!name || !photoFile) return alert("Please fill both fields.");
+
+      const reader = new FileReader();
+      reader.onload = function () {
+        const userImage = new Image();
+        userImage.onload = function () {
+          // Clear canvas
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
+
+          // Adjusted circle position (lower)
+          const circleX = 870;
+          const circleY = 750; // moved down from 380 → 700
+          const radius = 200 ;
+
+          // Clip and draw user photo
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(circleX, circleY, radius, 0, Math.PI * 2, true);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(userImage, circleX - radius, circleY - radius, radius * 2, radius * 2);
+          ctx.restore();
+
+          // Draw name (lowered as well)
+          ctx.font = 'bold 38px Poppins';
+          ctx.fillStyle = '#000';
+          ctx.textAlign = 'center';
+          ctx.fillText(name, circleX, circleY + radius + 60);
+
+          // Show canvas and download link
+          const imageData = canvas.toDataURL("image/png");
+          downloadLink.href = imageData;
+          downloadLink.download = `Pass_${name}.png`;
+          downloadLink.style.display = 'block';
+          canvasContainer.style.display = 'block';
+
+          //Send to Google Sheet (optional, uncomment and insert URL)
+          sendToGoogleSheet(name);
+        };
+        userImage.src = reader.result;
+      };
+      reader.readAsDataURL(photoFile);
+    });
+
+    function sendToGoogleSheet(name) {
+      fetch('https://script.google.com/macros/s/AKfycbyJbFEr74BdIHp0YurVj9PmhkwhL5WEnW4gClO-WOBUEE9b-sgqRdvTJDSmPZVvgdUN5g/exec', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+        headers: {
+          'Content-Type': 'application/json',
+        }
+      })
+      .then(res => res.text())
+      .then(data => console.log("✅ Sent to sheet:", data))
+      .catch(err => console.error("❌ Sheet error:", err));
+    }
+  </script>
+</body>
+</html>
